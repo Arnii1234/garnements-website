@@ -16,13 +16,13 @@
     --sky-top:#dcecf8; --sky-bottom:#f3f9fd;
     --city-far:#c9bfd2; --city-near:#b3a7bf;       /* pastel lavender-grey */
     --ground:#f7f3ef; --text:#4a423d; --muted:#9a8f88;
-    --card:#ffffff; --card-line:#ece4de;
+    --card:rgba(255,255,255,.7); --card-line:rgba(236,228,222,.9);
   }
   html[data-mode="night"]{
     --sky-top:#05040a; --sky-bottom:#17122a;
     --city-far:#1d1a2a; --city-near:#0d0b14;
     --ground:#0b0a10; --text:#f1ecf6; --muted:#8d84a0;
-    --card:#141220; --card-line:#262238;
+    --card:rgba(20,18,32,.66); --card-line:rgba(60,52,86,.7);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
@@ -32,9 +32,14 @@
     overflow-x:hidden;
   }
 
-  /* ---------- the hero: sky and city ---------- */
+  /* ---------- the backdrop: sky and city ----------
+     Pinned to the screen: it never scrolls. The title and the shop scroll
+     up over it, so Berlin stays at the bottom of the window the whole way
+     down. 100lvh (the tallest the window gets) so a phone's toolbar
+     sliding away never shows a gap under the skyline. */
   .hero{
-    position:relative; height:100svh; min-height:520px; overflow:hidden;
+    position:fixed; left:0; right:0; top:0; z-index:0;
+    height:100vh; height:100lvh; overflow:hidden;
     background:linear-gradient(var(--sky-top), var(--sky-bottom));
     transition:background var(--t);
   }
@@ -53,6 +58,13 @@
     animation:twinkle 3s ease-in-out infinite;
   }
   @keyframes twinkle{ 50%{ opacity:.2 } }
+
+  /* the first screen: just the title over the city; it scrolls away */
+  .intro{ position:relative; z-index:3; height:100svh; min-height:520px; }
+  /* the scrolling layers let clicks fall through to the Kugel behind them;
+     only the pieces themselves catch the pointer */
+  .intro, .shelf{ pointer-events:none; }
+  .card{ pointer-events:auto; }
 
   .mark{
     position:absolute; left:50%; top:13%; transform:translateX(-50%);
@@ -114,6 +126,8 @@
   .card{
     background:var(--card); border:1px solid var(--card-line); border-radius:4px;
     padding:18px 14px 16px; text-align:center;
+    /* frosted, so Berlin stays faintly there behind the pieces */
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
     transition:background var(--t), border-color var(--t), opacity .5s, transform .5s;
   }
   .card img{ width:100%; aspect-ratio:1; object-fit:contain; display:block; }
@@ -136,8 +150,6 @@
 
 <section class="hero" id="hero">
   <div class="stars" id="stars"></div>
-
-  <img class="mark" src="../assets/garnements%20title%20page.svg" alt="garnements">
 
   <!-- Arne's skyline (cls-1 empty paths dropped). The Kugel is drawn over
        the tower's own sphere in a group of its own: #kugel. -->
@@ -200,6 +212,10 @@
   </svg>
 
   <div class="hint" id="hint">tap the kugel</div>
+</section>
+
+<section class="intro">
+  <img class="mark" src="../assets/garnements%20title%20page.svg" alt="garnements">
 </section>
 
 <div class="spots" id="spots" aria-hidden="true"></div>
@@ -304,7 +320,6 @@
     // to the left of the ball, clear of the tower's shaft
     hint.style.left = (b.left - h.left - 12) + 'px';
     hint.style.top  = (b.top + b.height/2 - h.top - 9) + 'px';
-    if(b.top < 0 || b.left < 0) hint.style.opacity = 0;
   }
 
   /* ---------- the switch ---------- */
@@ -315,9 +330,54 @@
     document.querySelectorAll('.card').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
     hint.textContent = m === 'day' ? 'tap the kugel' : 'tap the ball';
   }
-  const hr = new Date().getHours();
-  setMode((hr >= 20 || hr < 6) ? 'night' : 'day', false);
-  kugel.addEventListener('click', () => setMode(html.dataset.mode === 'day' ? 'night' : 'day', true));
+  /* ---------- day or night: by the sun ----------
+     Day runs from sunrise to sunset where the viewer is, night from sunset
+     to sunrise. The place is not asked for (that would be a permission
+     prompt): Berlin for anyone on Berlin's clock, and for everyone else a
+     longitude worked out from their time zone at Berlin's latitude — close
+     enough to put sundown within the right half-hour or so for most of
+     the world. Sun maths after the standard NOAA/SunCalc formulas. */
+  function sunTimes(date, lat, lng){
+    const rad = Math.PI/180, dayMs = 864e5, J1970 = 2440588, J2000 = 2451545, J0 = .0009;
+    const toDays = d => d.valueOf()/dayMs - .5 + J1970 - J2000;
+    const fromJ  = j => new Date((j + .5 - J1970) * dayMs);
+    const e = rad * 23.4397, lw = rad * -lng, phi = rad * lat;
+    const d = toDays(date);
+    const n = Math.round(d - J0 - lw/(2*Math.PI));
+    const ds = J0 + lw/(2*Math.PI) + n;
+    const M = rad * (357.5291 + .98560028 * ds);
+    const C = rad * (1.9148*Math.sin(M) + .02*Math.sin(2*M) + .0003*Math.sin(3*M));
+    const L = M + C + rad*102.9372 + Math.PI;
+    const dec = Math.asin(Math.sin(e) * Math.sin(L));
+    const Jnoon = J2000 + ds + .0053*Math.sin(M) - .0069*Math.sin(2*L);
+    const cosW = (Math.sin(-.833*rad) - Math.sin(phi)*Math.sin(dec)) / (Math.cos(phi)*Math.cos(dec));
+    if(cosW < -1) return {always:'day'};      // midnight sun
+    if(cosW >  1) return {always:'night'};    // polar night
+    const w = Math.acos(cosW);
+    const Jset = J2000 + (J0 + (w + lw)/(2*Math.PI) + n) + .0053*Math.sin(M) - .0069*Math.sin(2*L);
+    return {rise: fromJ(Jnoon - (Jset - Jnoon)), set: fromJ(Jset)};
+  }
+  function viewerPlace(){
+    let tz = '';
+    try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){}
+    if(tz === 'Europe/Berlin') return {lat:52.52, lng:13.405};
+    // standard (winter) offset, so summer time doesn't shift the longitude
+    const jan = new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset();
+    const jul = new Date(new Date().getFullYear(), 6, 1).getTimezoneOffset();
+    const std = Math.max(jan, jul);                    // minutes WEST of UTC
+    return {lat:52.52, lng:-std/4};                    // 15° per hour
+  }
+  function sunMode(){
+    const p = viewerPlace(), now = new Date(), s = sunTimes(now, p.lat, p.lng);
+    if(s.always) return s.always;
+    return (now >= s.rise && now < s.set) ? 'day' : 'night';
+  }
+
+  let chosen = false;                 // once you press the ball, the sun stops deciding
+  setMode(sunMode(), false);
+  // the page can be left open across sundown: follow the sun until pressed
+  setInterval(() => { if(!chosen){ const m = sunMode(); if(m !== html.dataset.mode) setMode(m, false); } }, 60e3);
+  kugel.addEventListener('click', () => { chosen = true; setMode(html.dataset.mode === 'day' ? 'night' : 'day', true); });
   kugel.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); kugel.dispatchEvent(new Event('click')); } });
 
   /* ---------- animation ---------- */
@@ -355,7 +415,8 @@
   }
   requestAnimationFrame(frame);
   addEventListener('resize', placeHint);
-  addEventListener('scroll', placeHint, {passive:true});
+  // the hint belongs to the first screen: it goes once the pieces come up
+  addEventListener('scroll', () => { hint.style.opacity = scrollY > innerHeight*.25 ? 0 : ''; }, {passive:true});
   requestAnimationFrame(placeHint);
   setTimeout(placeHint, 300);
 })();
