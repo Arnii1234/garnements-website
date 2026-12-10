@@ -16,13 +16,11 @@
     --sky-top:#dcecf8; --sky-bottom:#f3f9fd;
     --city-far:#959595; --city-near:#626363;       /* Arne's two greys, a step lighter */
     --ground:#f7f3ef; --text:#4a423d; --muted:#9a8f88;
-    --card:rgba(255,255,255,.7); --card-line:rgba(236,228,222,.9);
   }
   html[data-mode="night"]{
     --sky-top:#05040a; --sky-bottom:#17122a;
     --city-far:#333333; --city-near:#1c1d1d;       /* the same two greys, after dark */
     --ground:#0b0a10; --text:#f1ecf6; --muted:#8d84a0;
-    --card:rgba(20,18,32,.66); --card-line:rgba(60,52,86,.7);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
@@ -64,7 +62,6 @@
   /* the scrolling layers let clicks fall through to the Kugel behind them;
      only the pieces themselves catch the pointer */
   .intro, .shelf{ pointer-events:none; }
-  .card{ pointer-events:auto; }
 
   .mark{
     position:absolute; left:50%; top:13%; transform:translateX(-50%);
@@ -114,31 +111,33 @@
     filter:blur(1.5px);
   }
 
-  /* ---------- the shelf ---------- */
-  .shelf{ padding:70px 6vw 120px; position:relative; z-index:3; }
-  .shelf h2{
-    font-weight:400; font-size:clamp(22px,2.6vw,34px); letter-spacing:.14em;
-    text-align:center;
+  /* ---------- the sets ----------
+     No words, no boxes: the outfits stand side by side in one line in
+     front of the city, all at one height so they're all at one scale (every
+     photo is the same 2000px tall, the person filling it), feet on one line.
+     fitRow() picks the height that fits the line across the window; on a
+     narrow phone it keeps them big and lets the line scroll sideways. */
+  .shelf{
+    position:relative; z-index:3; min-height:100svh;
+    display:flex; flex-direction:column; justify-content:flex-end;
+    padding:8vh 0 4vh;
   }
-  .shelf p.lede{
-    text-align:center; color:var(--muted); margin:12px auto 46px; max-width:520px;
-    font-size:15px; line-height:1.6; transition:color var(--t);
+  .row-scroll{ overflow-x:auto; overflow-y:hidden; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .row-scroll::-webkit-scrollbar{ display:none; }
+  .row-scroll.scrolls{ pointer-events:auto; scroll-snap-type:x proximity; }
+  .row{
+    display:flex; align-items:flex-end; gap:var(--set-gap, 2vw);
+    width:max-content; margin:0 auto; padding:0 4vw;
   }
-  .grid{
-    display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr));
-    gap:22px; max-width:1180px; margin:0 auto;
+  .set{
+    height:var(--set-h, 60vh); pointer-events:auto; cursor:pointer;
+    scroll-snap-align:center;
+    transition:transform .45s cubic-bezier(.2,.7,.2,1), filter var(--t);
   }
-  .card{
-    background:var(--card); border:1px solid var(--card-line); border-radius:4px;
-    padding:18px 14px 16px; text-align:center;
-    /* frosted, so Berlin stays faintly there behind the pieces */
-    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
-    transition:background var(--t), border-color var(--t), opacity .5s, transform .5s;
-  }
-  .card img{ width:100%; aspect-ratio:1; object-fit:contain; display:block; }
-  .card span{ display:block; margin-top:10px; font-size:13px; letter-spacing:.12em; color:var(--muted); }
-  .card.out{ display:none; }
-  html[data-mode="night"] .card img{ filter:drop-shadow(0 0 14px rgba(200,150,255,.25)); }
+  .set img{ height:100%; width:auto; display:block; }
+  .set:hover{ transform:translateY(-1.2%); }
+  .set.out{ display:none; }
+  html[data-mode="night"] .set img{ filter:drop-shadow(0 0 16px rgba(200,150,255,.28)); }
 
   .note{
     position:fixed; left:12px; bottom:10px; z-index:60;
@@ -228,9 +227,7 @@
 <div class="spots" id="spots" aria-hidden="true"></div>
 
 <section class="shelf">
-  <h2 id="shelfTitle">day</h2>
-  <p class="lede" id="shelfLede"></p>
-  <div class="grid" id="grid"></div>
+  <div class="row-scroll" id="rowScroll"><div class="row" id="row"></div></div>
 </section>
 
 
@@ -254,17 +251,36 @@
     ['night', 'white tee',     'white tee front cutout.webp'],
     ['night', 'black backpack','black backpack cutout.webp'],
   ];
-  const grid = document.getElementById('grid');
+  // the photos' own proportions (width / height), so the line can be fitted
+  // before they've loaded
+  const RATIO = {
+    'beige hoodie front cutout.webp':.832, 'pink tee front cutout.webp':.3325,
+    'beige tee front cutout.webp':.3085,  'pink hoodie front cutout.webp':.4395,
+    'beige jeans front cutout.webp':.305, 'pink jorts front cutout.webp':.354,
+    'black tee 1 front cutout.webp':.339, 'black tee 2 front cutout.webp':.32,
+    'black jeans front cutout.webp':.292, 'black vest front cutout.webp':.292,
+    'white tee front cutout.webp':.3115,  'black backpack cutout.webp':.353,
+  };
+  const row = document.getElementById('row'), rowScroll = document.getElementById('rowScroll');
   pieces.forEach(([mode, name, file]) => {
     const c = document.createElement('div');
-    c.className = 'card'; c.dataset.mode = mode;
-    c.innerHTML = `<img loading="lazy" src="${A(file)}" alt="${name}"><span>${name}</span>`;
-    grid.appendChild(c);
+    c.className = 'set'; c.dataset.mode = mode; c.dataset.r = RATIO[file] || .33;
+    c.title = name;
+    c.innerHTML = `<img src="${A(file)}" alt="${name}">`;
+    row.appendChild(c);
   });
-  const ledes = {
-    day:   'the calm side. soft colours, quiet lines — for the park, for coffee, for days you don’t want to be loud.',
-    night: 'the loud side. the drawings hit hard — for going out, for dancing, for the light at 3am.',
-  };
+  function fitRow(){
+    const sets = [...row.children].filter(c => c.dataset.mode === html.dataset.mode);
+    const gap = Math.max(10, innerWidth * .02);
+    const sum = sets.reduce((a, c) => a + +c.dataset.r, 0);
+    const avail = innerWidth * .92 - gap * (sets.length - 1);
+    let h = Math.min(innerHeight * .68, avail / sum);
+    const minH = innerHeight * .46;                 // never smaller than this: scroll instead
+    if(h < minH) h = minH;
+    row.style.setProperty('--set-h', h.toFixed(0) + 'px');
+    row.style.setProperty('--set-gap', gap.toFixed(0) + 'px');
+    rowScroll.classList.toggle('scrolls', row.scrollWidth > rowScroll.clientWidth + 2);
+  }
 
   /* ---------- stars ---------- */
   const starsEl = document.getElementById('stars');
@@ -404,9 +420,8 @@
   /* ---------- the switch ---------- */
   function setMode(m, user){
     html.dataset.mode = m;
-    document.getElementById('shelfTitle').textContent = m;
-    document.getElementById('shelfLede').textContent = ledes[m];
-    document.querySelectorAll('.card').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
+    document.querySelectorAll('.set').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
+    fitRow(); rowScroll.scrollLeft = 0;
     if(m === 'day') dayWindows();
   }
   /* ---------- day or night: by the sun ----------
@@ -495,6 +510,7 @@
   }
   requestAnimationFrame(frame);
   addEventListener('resize', placeHint);
+  addEventListener('resize', fitRow);
   // the hint belongs to the first screen: it goes once the pieces come up
   addEventListener('scroll', () => { hint.style.opacity = scrollY > innerHeight*.25 ? 0 : ''; }, {passive:true});
   requestAnimationFrame(placeHint);
