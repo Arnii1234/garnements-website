@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en" data-mode="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>garnements — day / night (prototype)</title>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&display=swap" rel="stylesheet">
+<style>
+  /* PROTOTYPE — not the live site. Two moods, one switch: the Kugel. */
+  :root{
+    --t:1.4s;
+    --ink:#231f20;
+  }
+  html[data-mode="day"]{
+    --sky-top:#dcecf8; --sky-bottom:#f3f9fd;
+    --cloud:#ffffff; --cloud-op:.95;
+    --city-far:#c9bfd2; --city-near:#b3a7bf;       /* pastel lavender-grey */
+    --ground:#f7f3ef; --text:#4a423d; --muted:#9a8f88;
+    --card:#ffffff; --card-line:#ece4de;
+  }
+  html[data-mode="night"]{
+    --sky-top:#05040a; --sky-bottom:#17122a;
+    --cloud:#2b2540; --cloud-op:.55;
+    --city-far:#1d1a2a; --city-near:#0d0b14;
+    --ground:#0b0a10; --text:#f1ecf6; --muted:#8d84a0;
+    --card:#141220; --card-line:#262238;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--ground); color:var(--text);
+    font-family:'Bodoni Moda',serif;
+    transition:background var(--t), color var(--t);
+    overflow-x:hidden;
+  }
+
+  /* ---------- the hero: sky, clouds, city ---------- */
+  .hero{
+    position:relative; height:100svh; min-height:520px; overflow:hidden;
+    background:linear-gradient(var(--sky-top), var(--sky-bottom));
+    transition:background var(--t);
+  }
+  /* the gradient can't transition, so night fades in as its own layer */
+  .hero::before{
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(#05040a, #1a1430 70%, #2a1d3d);
+    opacity:0; transition:opacity var(--t);
+  }
+  html[data-mode="night"] .hero::before{ opacity:1; }
+
+  .stars{ position:absolute; inset:0; opacity:0; transition:opacity var(--t); }
+  html[data-mode="night"] .stars{ opacity:1; }
+  .stars i{
+    position:absolute; width:2px; height:2px; border-radius:50%; background:#fff;
+    animation:twinkle 3s ease-in-out infinite;
+  }
+  @keyframes twinkle{ 50%{ opacity:.2 } }
+
+  .clouds{ position:absolute; inset:0; pointer-events:none; }
+  .cloud{
+    position:absolute; left:0; fill:var(--cloud); opacity:var(--cloud-op);
+    transition:fill var(--t), opacity var(--t);
+    animation:drift linear infinite;
+    filter:drop-shadow(0 6px 10px rgba(120,150,180,.12));
+  }
+  html[data-mode="night"] .cloud{ filter:none; }
+  @keyframes drift{
+    from{ transform:translateX(-30vw) }
+    to  { transform:translateX(110vw) }
+  }
+
+  .mark{
+    position:absolute; left:50%; top:13%; transform:translateX(-50%);
+    width:min(74vw, 980px); z-index:4;
+    transition:filter var(--t);
+  }
+  html[data-mode="night"] .mark{
+    filter:brightness(0) invert(1) drop-shadow(0 0 10px rgba(255,190,240,.55));
+  }
+
+  .city{
+    position:absolute; left:0; right:0; bottom:-1px; width:100%; height:auto;
+    z-index:2; display:block;
+  }
+  .city .far { fill:var(--city-far);  transition:fill var(--t); }
+  .city .near{ fill:var(--city-near); transition:fill var(--t); }
+
+  /* the Kugel — the switch */
+  #kugel{ cursor:pointer; outline:none; }
+  #kugel:focus-visible .day-ball circle.fill{ stroke:#c9a8b5; stroke-width:.8; }
+  #kugel .day-ball{ transition:opacity var(--t); }
+  #kugel .disco   { opacity:0; transition:opacity var(--t); }
+  html[data-mode="night"] #kugel .day-ball{ opacity:0; }
+  html[data-mode="night"] #kugel .disco   { opacity:1; }
+  #kugel:hover .day-ball circle.fill{ fill:#f9d6e0; }
+  .glint{ animation:glint 1.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+  @keyframes glint{ 0%,100%{ opacity:0; transform:scale(.3) } 50%{ opacity:1; transform:scale(1) } }
+
+  /* the hint under the Kugel */
+  .hint{
+    position:absolute; z-index:5; font-size:13px; letter-spacing:.18em;
+    color:var(--text); white-space:nowrap; pointer-events:none;
+    transform:translate(-100%, 0); transition:color var(--t), opacity .6s;
+  }
+  .hint::after{ content:" →"; }
+
+  /* reflections from the disco ball, thrown across the whole page */
+  .spots{ position:fixed; inset:0; pointer-events:none; z-index:50; opacity:0; transition:opacity var(--t); mix-blend-mode:screen; }
+  html[data-mode="night"] .spots{ opacity:1; }
+  .spots i{
+    position:absolute; left:0; top:0; border-radius:50%;
+    filter:blur(1.5px);
+  }
+
+  /* ---------- the shelf ---------- */
+  .shelf{ padding:70px 6vw 120px; position:relative; z-index:3; }
+  .shelf h2{
+    font-weight:400; font-size:clamp(22px,2.6vw,34px); letter-spacing:.14em;
+    text-align:center;
+  }
+  .shelf p.lede{
+    text-align:center; color:var(--muted); margin:12px auto 46px; max-width:520px;
+    font-size:15px; line-height:1.6; transition:color var(--t);
+  }
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(190px,1fr));
+    gap:22px; max-width:1180px; margin:0 auto;
+  }
+  .card{
+    background:var(--card); border:1px solid var(--card-line); border-radius:4px;
+    padding:18px 14px 16px; text-align:center;
+    transition:background var(--t), border-color var(--t), opacity .5s, transform .5s;
+  }
+  .card img{ width:100%; aspect-ratio:1; object-fit:contain; display:block; }
+  .card span{ display:block; margin-top:10px; font-size:13px; letter-spacing:.12em; color:var(--muted); }
+  .card.out{ display:none; }
+  html[data-mode="night"] .card img{ filter:drop-shadow(0 0 14px rgba(200,150,255,.25)); }
+
+  .note{
+    position:fixed; left:12px; bottom:10px; z-index:60;
+    font:11px/1.4 -apple-system,sans-serif; letter-spacing:.04em;
+    color:var(--muted); opacity:.8;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cloud, .glint, .stars i{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<section class="hero" id="hero">
+  <div class="stars" id="stars"></div>
+
+  <div class="clouds" id="clouds"></div>
+
+  <img class="mark" src="../../assets/garnements%20title%20page.svg" alt="garnements">
+
+  <!-- Arne's skyline (cls-1 empty paths dropped). The Kugel is drawn over
+       the tower's own sphere in a group of its own: #kugel. -->
+  <svg class="city" id="city" viewBox="0 0 401.64 213.72" preserveAspectRatio="xMidYMax meet">
+    <defs>
+      <clipPath id="ballClip"><circle cx="293.8" cy="87" r="10.9"/></clipPath>
+      <radialGradient id="ballShade" cx="38%" cy="32%" r="75%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+        <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".6"/>
+      </radialGradient>
+      <radialGradient id="dayShade" cx="36%" cy="30%" r="80%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".7"/>
+        <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#b48a9a" stop-opacity=".35"/>
+      </radialGradient>
+      <pattern id="facets" width="8.8" height="8.8" patternUnits="userSpaceOnUse">
+        <rect width="8.8" height="8.8" fill="#9aa0ae"/>
+      </pattern>
+    </defs>
+
+    <path class="far" d="M285.18,82.84c.49,1.64.17,2.960.3,4.010l17.93-.15c.32,1.07.26,1.91.48,2.82,1.98-5.2-1.390-8.960-4.090-12.980-2.73-4.07-1.030-10.490-1.630-14.620-1.740-.87-2.910-2.020-2.960-4.170l-.31-13-.91-44.75-.94,29.95c-.1,3.31-.07,6.73-.04,10.18,0,.23,0,.46,0,.69.05,6.38.06,12.82-.84,18.8-.77.56-2.320,1.070-2.760,1.930-.32.63,1.320,1.890,1.120,2.570-.54,1.830.37,4.900-.15,6.410-.69,1.970-.72,4-.98,6.230-2.650,2.400-5.740,5.150-6.250,8.640C283.61,85.14,284.24,84.6,285.18,82.84Z"/>
+    <path class="near" d="M291.67,153.57l.81-19.02v-.31s.62-17.07.62-17.07c.11-3.1-.07-6.14-.2-8.78-.03-.79-.07-1.55-.08-2.26-.04-1.67,0-3.09.23-4.16.41-1.84,1.41-2.64,3.59-1.84l.22-1.92c-1.03-.06-.66-.84-.17-1.17,3.43-1.95,5.91-4.11,7.2-7.52-.22-.91-.16-1.75-.48-2.82l-17.930.15c-.13-1.05.19-2.37-.3-4.01-.94,1.76-1.57,2.3-2.03,2.56-.46,3.06,1.81,7.69,4.81,9.23,2.13,1.09,4.28,2.33,2.96,4.99-1.07,2.15.13,3.98.09,6.05l-.6,34.6h0c.68.67.87,1.8.88,3.18C291.29,146.47,290.37,150.65,291.67,153.57Z"/>
+    <path class="far" d="M296.86,98.21l-.17-1.17C296.2,97.37,295.83,98.150,296.86,98.21Z"/>
+    <path class="near" d="M338.84,210.51c-.84-1.46-2.11-2.29-3.71-3.04h0s0,0,0,0l-.22-35.82-12.76.23-26.44.47.18,30.34q.41-.47.82-.91t.74-.77c.5-.5,1-.98,1.52-1.43.77-.67,1.56-1.28,2.38-1.8.55-.35,1.1-.66,1.670-.93q.49-.24.98-.42c2.320-.88,4.830-1.030,7.540-.11,7.420,2.510,11.070,6.520,12.790,12.740q.2.71.37,1.470c.22,1.010.39,2.070.54,3.190h0s1.6,0,1.6,0c-.55-.7-.83-1.58-.34-2.52l3.81-.1.03,2.62h8.44s0-.06,0-.06L338.84,210.51Z"/>
+    <path class="near" d="M176.81,211.15c-2.25.14-4.45.02-6.71-.47-.27-.06-.55-.12-.83-.19-1.11.96-1.96,2.06-2.49,3.23h3.57c0-.39-.03-.79-.07-1.31l11.64.26c-.04.4-.14.74-.28,1.05h2c-.16-.44-.44-.87-.76-1.29-.54-.7-1.19-1.34-1.64-1.83C179.73,210.87,178.26,211.06,176.81,211.15Z"/>
+    <path class="near" d="M156.34,213.07c-.03-.15-.06-.29-.1-.43-.04-.18-.08-.36-.13-.55h0s0,0,0,0c.94.08,1.79.12,2.59.11,1.19-.02,2.25-.16,3.28-.47q.39-.11.77-.26c.77-.29,1.53-.68,2.33-1.19.2.29.32.57.41.9.07.23.12.48.17.77.06.38.12.83.22,1.38.44-.64.81-1.46,1.070-2.350.12-.41.22-.84.29-1.28.02-.07.03-.14.04-.2.06-.43.1-.86.11-1.3,0-.02,0-.05,0-.07.05-1.970-.48-3.940-1.860-5.300-2.010,1.500-3.550,1.130-5.840.39-1.540-.5-3.210-.57-5.110-.48-.63.03-1.280.08-1.970.14-2.730.22-5.910.56-9.780.37q-.89-.05-1.830-.13c-1.250-.12-2.570-.29-3.960-.54-.88-.16-1.780-.34-2.710-.57-.23-.05-.45-.14-.67-.24-.39-.17-.78-.38-1.190-.55-.4-.17-.82-.3-1.260-.31-.02,0-.04-.01-.06-.01s-.05,0-.07,0c-.36.02-.74.11-1.130.34q-.18.11-.34.25t-.31.33-.27.4c-.42.73-.66,1.740-.63,2.960-1.530.65-3.330.89-4.280,2.110-.24.31-.44.63-.62.95-.36.65-.59,1.320-.63,1.970-.03.58.08,1.140.36,1.670.24.46.58.79,1.010,1.070.22.14.46.27.71.39s.53.25.82.38h0s0,0,0,0h30.7s0,0,0,0C156.43,213.5,156.39,213.28,156.34,213.07Z"/>
+    <path class="near" d="M19.06,210.3c-.04-.25-.07-.5-.11-.75-.08-.5-.17-1.02-.29-1.54-.35-1.51-2.97-2.77-4.98-2.32-.14.03-.27.07-.4.12-.23.08-.45.18-.65.32l-.11-19.61v-.12c0-.1-.09-.18-.24-.24-.07-.03-.16-.05-.26-.08-.11-.03-.25-.06-.4-.09-.22-.05-.47-.1-.72-.18-.14-.05-.28-.1-.42-.16-.15-.06-.29-.13-.42-.21h0c.44-.12.82-.28,1.13-.45.32-.18.57-.38.78-.59.96-.98.93-2.31,1.1-3.46.03-.16.06-.32.09-.48.05-.18.09-.36.16-.52,0,0,0,0,0,0l-.96-.09c-.04.07-.09.12-.14.18-.37.52-1.02.72-1.68.59,0,0,0,0,0,0h0c-2.11.47-2.54,2.54-2.72,4.68l2.28.74h0,0c-.26.04-.52.13-.77.25-.3.15-.59.35-.82.62-.11.11-.2.24-.29.39-.1.17-.18.37-.24.58-.09.29-.15.6-.14.95l.46,16.28q-.69,0-1.33-.02t-1.22-.11c-1.43-.18-2.64-.58-3.74-1.24-.71-.43-1.38-.95-2.01-1.62v11.6h19.81s0,0,0,0C19.4,212.68,19.24,211.52,19.06,210.3Z"/>
+    <path class="near" d="M57.7,211.55c-.07-.13-.16-.25-.27-.38-.09-.1-.19-.2-.3-.3-.19-.16-.4-.31-.62-.44-.64-.36-1.3-.48-1.51-.09l-.65,1.65-.68,1.73h0s4.49,0,4.49,0h0C58.33,212.66,58.01,212.08,57.7,211.55Z"/>
+    <path class="far" d="M326.5,211.2c-.49.94-.21,1.820.34,2.520h3.5l-.03-2.62L326.5,211.2Z"/>
+    <path class="far" d="M401.17,190.85c-4.57-2.28-6.83-9.44-9.28-13.83-.87-1.57-4.75-1.51-5.11-3.43l-3.58-.33c-.51,1.75-1.51,2.92-4.32,3.17-.32-6.55-12.85-5.39-13.94-3.350l-.84,8.640c-3.930-.64-6.960.58-10.530,2.100-1.120-2.240-.53-4.230-.81-6.020-3.890-2.600-7.730-2.500-12.700-1.820l-.17-9.340-41.390.14-1.440-61.810c-.04-1.740,1.600-3.670-.42-4.840-2.180-.8-3.180,0-3.590,1.840-.23,1.070-.27,2.490-.23,4.160.01.71.05,1.470.08,2.260.13,2.640.31,5.680.2,8.780l-.61,17.070v.31s-.82,19.020-.82,19.020h0c-1.300-2.920-.38-7.100-.38-10.120,0-1.380-.2-2.510-.88-3.180l-.27,37.960c-.03,3.340-1.970,6.530.42,10.110l-5.140.87c-.38,2.200-4.930,3.190-5.720,1.550-1.790-3.700-5.020-6.330-8.470-5.780-1.470.23-2.700.07-3.230,1.190l-2.250,4.800c-1.890-4.130-.29-8.250-.99-12.830l-5.350-2.140c-5.320-2.110-10.370,2.390-14.710,1.650,1.430,9.950-7.150-2.410-16,4.710-.95-.03-3.170-.44-3.770-.03-.6.41-.98,1.790-1.490,2.540l-6.640-.93c-4.320-.6-8.950-.56-13.440-.27l-2.550,1.480c-.88.51-2.100-1.470-2.940-1.840-1.330-.53-2.870.28-4.170.92-1.940-2.850-4.360-2.620-7.070-3.220-2.150-.48-2.680-4.400-3.820-5.590-1.150-1.020-3.960-.59-4.720.21l-1.460,1.540c-.43.45-2.770.24-2.780-.51l-.3-24.990-2.200-.88c-.59-.23-.66-1.260-.29-1.920l-4.230-1.630c.17.21.32.41.45.6.66.92.99,1.740.98,2.340,0,.1-.02.2-.04.28-.09.37-.22.61-.39.77-.51.48-1.360.19-2.470.2l-13.450.13-1.900.02c-.23-.07-.42-.32-.56-.64-.12-.28-.2-.62-.22-.97-.01-.18,0-.36.01-.54.03-.28.09-.55.21-.77,0,0,0,0,0,0l5.990.39c.05-.25.08-.47.09-.67q0-.19-.02-.36c-.19-1.350-1.770-1.390-4.300-1.260-.37.02-.75.05-1.150.07q-.34.02-.7.04c-.27.02-.54.03-.83.04-1.550.07-3.300.1-5.210-.06,1.630.93.3,2.380.3,3.270,0,0,0,0,0,0,0,1.540-.26,3.050-1.150,4.040-.53.6-1.280,1.020-2.330,1.140v26.160s-1.630,6.040-1.630,6.040c-3.190-1.090-5.820-1.300-8.860-.09-.52-2.040-.4-3.180-.39-5.170-3.520-2.840-10.800-3.800-12.940.76-.89,1.890.02,4.460-1.480,5.680-1.980,1.620-3.710,1.200-6.350.73-1.590-.29-3.520.83-5.450.3.19-2.070.88-4.710-.25-6.290-5.480.08-9.610-7.390-16.320-4.400-2.110.94-2.440.49-4.560-.26-1.990-.7-4.050-1.040-5.720-2.400-1.630-.64-5.780-.63-7.530.09-1.850.9-3.200,3.020-6.160,1.220-1.380.98-.42,3.050-.78,3.900-.82,2.020-4.520.66-4.970-1.390-2.110-.12-3.760.28-5.460-.56-.6-.69-.58-2.530-.49-3.690-2.140.2-3.170-1.250-5.020-1.340l-9.470-.47c-7.510-5.090-20.430-4.480-20.940-1.330-.44,2.740-1.060,4.720-2.050,7.150,0,0,0,0,0,0-.07.16-.11.34-.16.52-.03.16-.06.32-.09.48-.17,1.150-.14,2.480-1.100,3.460-.21.21-.46.41-.78.59-.31.17-.69.33-1.130.45h0c.13.08.27.15.42.21.14.06.28.11.42.16.25.08.5.13.72.18.15.03.29.06.4.09.1.03.19.05.26.08.15.06.24.14.24.24v.12s.11,19.610.11,19.610c.2-.14.42-.24.65-.32.13-.05.26-.09.4-.12,2.010-.45,4.630.81,4.980,2.320.12.52.21,1.040.29,1.540.04.25.07.5.11.75.18,1.220.34,2.380.75,3.420h33.860l.68-1.730.65-1.650c.21-.39.87-.27,1.510.09.22.13.43.28.62.44.11.1.21.2.3.3.11.13.2.25.27.38.31.53.63,1.110.46,2.170h67.610c-.29-.13-.56-.25-.82-.38s-.49-.25-.71-.39c-.43-.28-.77-.61-1.010-1.070-.28-.53-.39-1.090-.36-1.670.04-.65.27-1.320.63-1.970.18-.32.38-.64.62-.95.95-1.220,2.750-1.460,4.280-2.110-.03-1.220.21-2.230.63-2.960q.12-.22.27-.4t.31-.33.34-.25c.39-.23.77-.32,1.130-.33.02,0,.05-.01.07-.01s.04,0,.06,0c.44.02.86.15,1.260.32.41.17.8.38,1.190.55.22.1.44.19.67.24.93.23,1.830.41,2.710.57,1.390.25,2.710.42,3.960.54q.94.08,1.830.13c3.870.19,7.050-.15,9.780-.37.69-.06,1.340-.11,1.970-.14,1.900-.09,3.570-.02,5.110.48,2.290.74,3.830,1.110,5.840-.39,1.380,1.360,1.910,3.330,1.870,5.300,0,.02,0,.05,0,.07-.02.44-.06.87-.12,1.300-.01.06-.02.13-.04.2-.07.44-.17.87-.29,1.280-.26.9-.63,1.710-1.070,2.350-.1-.55-.16-1-.22-1.380-.05-.29-.1-.54-.17-.77-.09-.33-.21-.61-.41-.9-.8.51-1.560.9-2.330,1.190q-.38.15-.77.26c-1.030.31-2.090.45-3.280.47-.8.01-1.650-.03-2.590-.11h0c.05.19.09.37.13.55.04.14.07.28.1.43.05.21.09.43.13.65h2.540c-.15-.1-.29-.2-.44-.31h0s0,0,0,0c.6-.33,1.280-.52,2.010-.6.25-.02.5-.04.75-.04s.52,0,.79,0c.38.03.78.07,1.190.12.42.05.84.12,1.270.19.15.13.27.36.35.64h1.850c.53-1.170,1.380-2.270,2.490-3.230h0c.28.07.56.13.83.19,2.260.49,4.460.61,6.710.47,1.450-.09,2.920-.28,4.430-.55.45.49,1.100,1.130,1.640,1.830.32.42.6.85.76,1.290h10.290c-.06-.1-.11-.2-.17-.3-.02-.03-.03-.06-.05-.08-.11-.17-.24-.32-.38-.45-.86-.78-2.200-.89-3.600-.88-.7.01-1.420.05-2.100.06-1.370,0-2.590-.13-3.250-.93-.03-.04-.08-.2-.12-.46-.06-.39-.14-.99-.19-1.680-.02-.22-.03-.46-.05-.71-.02-.49-.04-1-.03-1.490,0,0,0-.01,0-.02,0-.74.05-1.450.15-2.020.04-.19.08-.36.13-.51.04-.12.09-.23.14-.32,0-.01.01-.03.02-.04h0c.08-.14.18-.25.29-.36.03-.03.06-.08.09-.11.1-.09.21-.17.33-.24.35-.2.75-.3,1.170-.35.22-.03.45-.04.68-.05.59-.02,1.160,0,1.610-.08q.32-.06.61-.1.29-.03.56-.04c2.310-.09,3.180,1.170,4.480,2.710.08.1.16.19.25.29.18.21.51.35.9.46.13.04.27.07.41.1.24.04.49.09.74.13.86.13,1.730.26,2.130.62.83.76,1.180,3.320,1.130,5.800-.01.35-.03.7-.05,1.050h78.540l-2.950-1.370s0,0,0,0h0c.41-.07.81-.1,1.200-.14,2.450-.23,4.520.17,6.230.71.8.26,1.530.54,2.180.8h4.740s0-.04.02-.05c.1-.25.09-.56-.13-.95-.22-.39-.29-.85-.26-1.360,0-.03.01-.07.01-.11.05-.54.21-1.130.41-1.720.18-.51.39-1.030.6-1.520.1-.25.21-.49.3-.72.1-.23.19-.46.27-.66h0c.12.09.24.19.34.29.11.1.2.2.29.3.06.07.1.13.15.2.06.07.11.14.15.21.12.18.2.35.27.53.01.02.03.05.03.07.07.17.11.35.15.53.03.17.06.34.07.52.02.2.02.41.03.62,0,0,0,.01,0,.02,0,.23,0,.46,0,.7,0,.47.01.96.11,1.450.53-.06,1.030-.09,1.530-.1,3.450-.08,6.240.83,9.480.65.01,0,.03,0,.05,0l4.380-.26,9.040-.54c.1-.65.16-1.210.23-1.720.13-.93.35-1.700,1.050-2.540.06-.07.1-.13.17-.2.36.54.6,1.060.77,1.570.05.17.1.34.14.51.06.22.1.44.14.66.13.79.18,1.580.29,2.400.01.09.02.19.03.28h0c-.14.11-.28.21-.42.31-.31.22-.62.43-.94.63h6.790c-.15-1.120-.32-2.180-.54-3.190q-.17-.76-.37-1.470c-1.720-6.220-5.370-10.230-12.790-12.740-2.710-.92-5.220-.77-7.540.11q-.49.18-.98.42c-.57.27-1.120.58-1.670.93-.82.52-1.610,1.130-2.380,1.800-.52.45-1.020.93-1.520,1.430q-.37.37-.74.77-.41.44-.82.91h0s-.18-30.340-.18-30.340l26.440-.47,12.760-.23.22,35.820h0c1.600.75,2.870,1.580,3.710,3.040l-.06,3.150v.06s62.860,0,62.860,0v-22.860h-.47Z"/>
+    <path class="far" d="M5.75,204.98q.59.08,1.22.11t1.33.02l-.46-16.28c0-.35.05-.66.14-.95.06-.21.14-.41.24-.58.09-.15.18-.28.29-.39.23-.27.52-.47.82-.62.25-.12.51-.21.77-.25h0s-2.28-.74-2.28-.74c-1.31.65-3.58,1.78-4.93.76-.59-.45-.48-1.88-.61-2.36-.19-.72-1.51-1.11-2.28-.52v18.94s0,0,0,0h0c.63.67,1.3,1.19,2.010,1.620C3.11,204.4,4.32,204.8,5.75,204.98Z"/>
+    <path class="near" d="M383.2,173.26l3.58.33-2.1-6.31C384.2,169.5,383.76,171.32,383.2,173.26Z"/>
+    <path class="near" d="M148.53,146.91c.29,0,.56-.02.83-.04q.36-.02.7-.04c.4-.02.78-.05,1.15-.07,2.53-.13,4.11-.09,4.3,1.26q.02.17.02.36c0,.2-.04.42-.09.67l-5.99-.39s0,0,0,0c-.12.22-.18.49-.21.77-.02.18-.02.36-.01.54.02.35.1.69.22.97.14.32.33.57.56.64l1.9-.02,13.45-.13c1.11-.01,1.96.28,2.47-.2.17-.16.3-.4.39-.77.02-.08.04-.18.04-.28.01-.6-.32-1.42-.98-2.34-.13-.19-.28-.39-.45-.6,0,0,0,0,0,0l4.23,1.63c.53-.67.6-3.19-.35-3.74h-11.54s-15.97.83-15.97.83c-1.51-.35-1.52,1.42.12.89h0C145.23,147.01,146.98,146.98,148.53,146.91Z"/>
+    <path class="near" d="M143.62,150.12c-1.22.22-2.03.81-2.63,1.35-1.16,1.03-.85,2.73-.85,3.83,1.05-.12,1.8-.54,2.33-1.14.89-.99,1.15-2.5,1.15-4.04C143.62,150.12,143.62,150.12,143.62,150.12Z"/>
+    <path class="near" d="M78.8,199.63s-.03-.01-.05-.01c-.03,0-.06-.01-.09-.02-1.22-.13-1.96-.65-2.71-1.22-.13-.09-.26-.19-.39-.29-1.19-.88-2.65-1.75-6.28-1.37-.52.05-1.24-.06-2-.26-.21-.05-.41-.1-.62-.17-.27-.08-.53-.17-.8-.26-1.19-.42-2.34-.97-2.99-1.43-2.2-1.59-3.42-1.49-6.04-1.24-2.67.25-5.77-1.43-8.73.07.2,1.3.17,2.35.07,3.23-.04.3-.08.57-.13.83-.1.57-.21,1.07-.29,1.51-.04.27-.07.53-.07.77,0,.61.2,1.14.82,1.71.77.7,1.67.88,2.73.77.57-.07,1.19-.21,1.85-.41.15-.04.29-.08.44-.12q.51-.16,1.06-.34c1.69-.55,3.62-1.19,5.83-1.44.16-.12.32-.33.49-.57.08-.11.15-.22.24-.34.4-.59.89-1.21,1.62-1.2.29,0,.62.1,1,.35.25.16.59.31.9.52.23.14.44.32.62.54.1.14.18.29.25.47.06.18.09.38.09.61,0,.04.02.07.01.12,0,.17-.05.36-.09.55-.01.06-.01.1-.03.16-.36-.06-.79-.08-1.21-.04-.19.01-.37.04-.55.08-.16.03-.32.08-.47.14-.33.13-.62.31-.81.57.08.08.17.13.25.2,2.69,2.03,5.3-.61,7.68-.52,1.66.06,3.1,0,4.29-.15.4-.04.78-.1,1.12-.16,2.67-.47,3.76-1.3,3.26-1.57C79,199.67,78.92,199.64,78.8,199.63Z"/>
+    <path class="near" d="M319.81,212.78c-.01-.09-.02-.19-.03-.28-.11-.82-.16-1.61-.29-2.4-.04-.22-.08-.44-.14-.66-.04-.17-.09-.34-.14-.51-.17-.51-.41-1.03-.77-1.57-.07.07-.11.13-.17.2-.7.84-.92,1.61-1.05,2.54-.07.51-.13,1.07-.23,1.72h0l-9.04.54-4.38.25s-.04,0-.05,0c-3.24.19-6.030-.72-9.480-.64-.5.01-1,.04-1.53.1-.1-.49-.11-.98-.11-1.45,0-.24,0-.47,0-.7,0,0,0-.01,0-.02,0-.21-.01-.42-.03-.62-.01-.18-.04-.35-.07-.52-.04-.18-.08-.36-.15-.53,0-.02-.02-.05-.03-.07-.07-.18-.15-.35-.27-.53-.04-.07-.09-.14-.15-.21-.05-.07-.09-.13-.15-.2-.09-.1-.18-.2-.29-.3-.1-.1-.22-.2-.34-.29h0c-.08.2-.17.43-.27.66-.09.23-.2.47-.3.72-.21.49-.42,1.01-.6,1.52-.2.59-.36,1.18-.41,1.72,0,.04-.01.08-.01.11-.03.51.04.97.26,1.36.22.39.23.7.13.95-.01.01-.01.03-.02.05h28.75s0,0,0,0c.32-.2.63-.41.94-.63C319.53,212.99,319.67,212.89,319.81,212.78Z"/>
+    <path class="near" d="M276.55,212.21c-.39.04-.79.07-1.19.14,0,0,0,0,0,0l2.94,1.37h0s6.66,0,6.66,0c-.65-.26-1.38-.54-2.18-.8C281.07,212.38,279,211.98,276.55,212.21Z"/>
+    <path class="near" d="M364.94,208.86c-.72-.79-1.19-1.6-1.51-2.44-.08-.22-.14-.44-.2-.66-.22-.8-.32-1.62-.35-2.46-.02-.53-.02-1.07-.01-1.62,0-.37,0-.74.01-1.11-.59.21-1.09.32-1.57.34-.8.04-1.55-.19-2.61-.69.03.38.03.74.01,1.07,0,.03-.01.06-.01.1-.17,2.24-1.29,3.4-2.57,4.52-2.6,2.28-8.58-.28-9.84,2.13-.39.75-1.03,2.05-.28,3.03.11.14.25.28.42.4.48.36,1.1.94,2.17,1.1.36.05.76.06,1.23,0h0c0-.06,0-.12-.02-.18-.15-1.32-.3-2.54.34-3.9.47.08.94.12,1.41.17,1.38.14,2.74.18,4.1.16,1.51,0,3.02-.07,4.56-.1,1.54-.02,3.1-.01,4.72.14H364.94Z"/>
+    <path class="near" d="M89,204.63c-.01-1.39.05-2.79.15-4.56h0c-.26.15-.51.27-.76.4-3.06,1.57-5.07,1.36-8.76.31q.12.33.23.65c.14.38.27.75.39,1.1.08.26.17.52.24.77.12.4.22.79.3,1.16q.06.29.1.56c.05.37.07.73.06,1.08-.04.96-.36,1.84-1.08,2.65-.2.22-.41.43-.68.65h0c1.51.66,3.04.83,4.74.71,1.61-.11,3.37-.49,5.4-.96-.21-1.75-.31-3.13-.33-4.52h0Z"/>
+    <path class="near" d="M117.52,203.09c-1.27-.26-2.27-.43-3.09-.46-.17,0-.34,0-.49,0-1.11.05-1.9.43-2.73,1.32-.25.27-.47.53-.68.79-1.02,1.27-1.49,2.54-1.29,4.9h0l6.42-.14,2.12-.05c.21-1.19.34-2.39.33-3.48,0-.04,0-.08,0-.12C118.07,204.81,117.91,203.86,117.52,203.09Z"/>
+    <path class="far" d="M170.28,212.41c.04.52.07.92.07,1.31h11.29c.14-.31.24-.65.28-1.05L170.28,212.41Z"/>
+    <path class="near" d="M198.68,206.87c-.4-.36-1.27-.49-2.13-.62-.25-.04-.5-.09-.74-.13-.14-.03-.28-.06-.41-.1-.39-.1-.72-.24-.9-.46-.09-.1-.17-.19-.25-.29-1.3-1.54-2.17-2.8-4.48-2.71q-.27,0-.56.04t-.61.1c-.45.08-1.02.06-1.61.08-.23,0-.46.02-.68.05-.42.05-.82.15-1.17.35-.12.07-.23.15-.33.24-.03.03-.06.08-.09.11-.11.11-.21.22-.29.36,0,.01-.01.03-.02.04-.05.09-.1.2-.14.32-.05.15-.09.32-.13.51-.1.57-.15,1.28-.15,2.02,0,0,0,.01,0,.02,0,.49,0,1,.03,1.49.02.25.03.49.05.71.05.69.13,1.29.19,1.68.04.26.09.42.12.46.66.8,1.88.93,3.25.93.68,0,1.4-.05,2.1-.06,1.4,0,2.74.1,3.6.88.14.13.27.28.38.45.02.02.03.05.05.08.06.1.11.2.17.3h0s5.83,0,5.83,0c.02-.35.04-.7.05-1.05C199.86,210.19,199.51,207.63,198.68,206.87Z"/>
+
+    <!-- the Kugel: day = a plain pastel ball, night = a disco ball -->
+    <g id="kugel" role="button" tabindex="0" aria-label="switch between day and night">
+      <circle cx="293.8" cy="87" r="16" fill="transparent"/>
+      <g class="day-ball">
+        <circle class="fill" cx="293.8" cy="87" r="10.9" fill="#f4e1e6" style="transition:fill .3s"/>
+        <circle cx="293.8" cy="87" r="10.9" fill="url(#dayShade)"/>
+        <path d="M283 87 Q293.8 90.5 304.6 87" fill="none" stroke="#c9a8b5" stroke-width=".5" opacity=".7"/>
+      </g>
+      <g class="disco">
+        <g clip-path="url(#ballClip)" id="facetsGroup"></g>
+        <circle cx="293.8" cy="87" r="10.9" fill="url(#ballShade)"/>
+        <circle cx="293.8" cy="87" r="10.9" fill="none" stroke="#d9d4e6" stroke-width=".35"/>
+        <g id="glints"></g>
+      </g>
+    </g>
+  </svg>
+
+  <div class="hint" id="hint">tap the kugel</div>
+</section>
+
+<div class="spots" id="spots" aria-hidden="true"></div>
+
+<section class="shelf">
+  <h2 id="shelfTitle">day</h2>
+  <p class="lede" id="shelfLede"></p>
+  <div class="grid" id="grid"></div>
+</section>
+
+<div class="note">prototype · day/night · <span id="modeNote"></span></div>
+
+<script>
+(() => {
+  const html = document.documentElement;
+  const A = n => '../../assets/' + encodeURIComponent(n);
+
+  /* ---------- pieces ---------- */
+  const pieces = [
+    ['day',   'beige hoodie',  'beige hoodie front cutout.webp'],
+    ['day',   'pink tee',      'pink tee front cutout.webp'],
+    ['day',   'beige tee',     'beige tee front cutout.webp'],
+    ['day',   'pink hoodie',   'pink hoodie front cutout.webp'],
+    ['day',   'beige jeans',   'beige jeans front cutout.webp'],
+    ['day',   'pink jorts',    'pink jorts front cutout.webp'],
+    ['night', 'black tee',     'black tee 1 front cutout.webp'],
+    ['night', 'black tee ii',  'black tee 2 front cutout.webp'],
+    ['night', 'black jeans',   'black jeans front cutout.webp'],
+    ['night', 'black vest',    'black vest front cutout.webp'],
+    ['night', 'white tee',     'white tee front cutout.webp'],
+    ['night', 'black backpack','black backpack cutout.webp'],
+  ];
+  const grid = document.getElementById('grid');
+  pieces.forEach(([mode, name, file]) => {
+    const c = document.createElement('div');
+    c.className = 'card'; c.dataset.mode = mode;
+    c.innerHTML = `<img loading="lazy" src="${A(file)}" alt="${name}"><span>${name}</span>`;
+    grid.appendChild(c);
+  });
+  const ledes = {
+    day:   'the calm side. soft colours, quiet lines — for the park, for coffee, for days you don’t want to be loud.',
+    night: 'the loud side. the drawings hit hard — for going out, for dancing, for the light at 3am.',
+  };
+
+  /* ---------- clouds ---------- */
+  const cloudsEl = document.getElementById('clouds');
+  function cloudSVG(w){
+    // a fluffy cloud: a soft rounded base, a row of puffs along it, and a
+    // couple of big puffs on top — all kept inside the box so none is cut
+    const parts = [`<ellipse cx="60" cy="50" rx="50" ry="11"/>`];
+    const n = 6 + Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++){
+      const f = i/(n-1);
+      const x = 16 + f*88 + (Math.random()*6-3);
+      const r = 9 + Math.sin(f*Math.PI)*9 + Math.random()*4;
+      parts.push(`<circle cx="${x.toFixed(1)}" cy="${(50 - r*.55).toFixed(1)}" r="${r.toFixed(1)}"/>`);
+    }
+    const bx = 44 + Math.random()*12;
+    parts.push(`<circle cx="${bx}" cy="27" r="${17 + Math.random()*3}"/>`);
+    parts.push(`<circle cx="${bx + 20 + Math.random()*6}" cy="31" r="${13 + Math.random()*3}"/>`);
+    return `<svg class="cloud" viewBox="0 0 120 64" width="${w}">${parts.join('')}</svg>`;
+  }
+  const clouds = [
+    {w:220, top:6,  dur:150, delay:-20},
+    {w:150, top:20, dur:190, delay:-120},
+    {w:300, top:32, dur:230, delay:-60},
+    {w:120, top:14, dur:170, delay:-150},
+    {w:190, top:40, dur:210, delay:-180},
+  ];
+  clouds.forEach(c => {
+    cloudsEl.insertAdjacentHTML('beforeend', cloudSVG(c.w));
+    const el = cloudsEl.lastElementChild;
+    el.style.top = c.top + '%';
+    el.style.animationDuration = c.dur + 's';
+    el.style.animationDelay = c.delay + 's';
+  });
+
+  /* ---------- stars ---------- */
+  const starsEl = document.getElementById('stars');
+  for(let i=0;i<70;i++){
+    const s = document.createElement('i');
+    s.style.left = Math.random()*100 + '%';
+    s.style.top  = Math.random()*60 + '%';
+    s.style.opacity = .3 + Math.random()*.7;
+    s.style.animationDelay = (-Math.random()*3) + 's';
+    starsEl.appendChild(s);
+  }
+
+  /* ---------- disco facets ---------- */
+  const NS = 'http://www.w3.org/2000/svg';
+  const facetsG = document.getElementById('facetsGroup');
+  const CX = 293.8, CY = 87, R = 10.9, TILE = 1.55;
+  const cols = Math.ceil((2*R)/TILE) + 8, rows = Math.ceil((2*R)/TILE) + 1;
+  const tiles = [];
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const t = document.createElementNS(NS,'rect');
+      t.setAttribute('width', TILE-.22); t.setAttribute('height', TILE-.22);
+      t.setAttribute('y', CY - R + r*TILE);
+      facetsG.appendChild(t);
+      tiles.push({el:t, c, r, seed:Math.random()});
+    }
+  }
+  const glintsG = document.getElementById('glints');
+  for(let i=0;i<5;i++){
+    const g = document.createElementNS(NS,'path');
+    const a = Math.random()*Math.PI*2, d = Math.random()*R*.8;
+    const x = CX + Math.cos(a)*d, y = CY + Math.sin(a)*d, s = 1.6;
+    g.setAttribute('d', `M${x} ${y-s} L${x+.3} ${y-.3} L${x+s} ${y} L${x+.3} ${y+.3} L${x} ${y+s} L${x-.3} ${y+.3} L${x-s} ${y} L${x-.3} ${y-.3}Z`);
+    g.setAttribute('fill', '#fff'); g.setAttribute('class','glint');
+    g.style.animationDelay = (-Math.random()*1.6) + 's';
+    glintsG.appendChild(g);
+  }
+
+  /* ---------- reflections ---------- */
+  const spotsEl = document.getElementById('spots');
+  const COLORS = ['#ffffff','#ffd1f0','#b8f0ff','#d9b8ff','#fff3b0'];
+  const spots = [];
+  for(let i=0;i<34;i++){
+    const s = document.createElement('i');
+    const size = 4 + Math.random()*9;
+    s.style.width = size + 'px'; s.style.height = size*.7 + 'px';
+    const col = COLORS[i % COLORS.length];
+    s.style.background = col;
+    s.style.boxShadow = `0 0 ${size*1.4}px ${col}`;
+    spotsEl.appendChild(s);
+    spots.push({el:s, lon:Math.random()*Math.PI*2, lat:(Math.random()*2-1)*1.1, k:.6+Math.random()*.6});
+  }
+
+  /* ---------- the hint sits under the Kugel ---------- */
+  const kugel = document.getElementById('kugel');
+  const hint  = document.getElementById('hint');
+  const ball  = kugel.querySelector('.day-ball circle');
+  function placeHint(){
+    const b = ball.getBoundingClientRect(), h = document.getElementById('hero').getBoundingClientRect();
+    // to the left of the ball, clear of the tower's shaft
+    hint.style.left = (b.left - h.left - 12) + 'px';
+    hint.style.top  = (b.top + b.height/2 - h.top - 9) + 'px';
+    if(b.top < 0 || b.left < 0) hint.style.opacity = 0;
+  }
+
+  /* ---------- the switch ---------- */
+  function setMode(m, user){
+    html.dataset.mode = m;
+    document.getElementById('shelfTitle').textContent = m;
+    document.getElementById('shelfLede').textContent = ledes[m];
+    document.querySelectorAll('.card').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
+    document.getElementById('modeNote').textContent =
+      (user ? 'switched by you' : 'picked by your clock') + ' — ' + m;
+    hint.textContent = m === 'day' ? 'tap the kugel' : 'tap the ball';
+  }
+  const hr = new Date().getHours();
+  setMode((hr >= 20 || hr < 6) ? 'night' : 'day', false);
+  kugel.addEventListener('click', () => setMode(html.dataset.mode === 'day' ? 'night' : 'day', true));
+  kugel.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); kugel.dispatchEvent(new Event('click')); } });
+
+  /* ---------- animation ---------- */
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t0 = performance.now();
+  function frame(now){
+    const t = (now - t0) / 1000;
+    const spin = reduce ? 0 : t * .45;               // ball's rotation, radians
+
+    if(html.dataset.mode === 'night'){
+      // facets: columns slide sideways and wrap — reads as a turning ball
+      const shift = (spin / (Math.PI*2)) * (cols*TILE);
+      for(const f of tiles){
+        let x = (f.c*TILE - shift) % (cols*TILE); if(x < 0) x += cols*TILE;
+        x += CX - R - 4*TILE;
+        f.el.setAttribute('x', x);
+        const v = Math.sin(f.seed*40 + spin*3 + f.c) * .5 + .5;
+        const g = Math.round(110 + v*130);
+        f.el.setAttribute('fill', v > .93 ? '#fff6ff' : `rgb(${g},${g},${g+12})`);
+      }
+      // reflections: points on the ball's sphere, thrown onto the "walls"
+      const b = ball.getBoundingClientRect();
+      const ox = b.left + b.width/2, oy = b.top + b.height/2;
+      const W = innerWidth, H = innerHeight;
+      for(const s of spots){
+        const lon = s.lon + spin;
+        const z = Math.cos(lon);                       // facing us?
+        const x = ox + Math.sin(lon) * W * .75 * s.k;
+        const y = oy + s.lat * H * .7 + Math.cos(lon)*20;
+        s.el.style.transform = `translate(${x}px,${y}px)`;
+        s.el.style.opacity = z > -.2 ? (0.35 + 0.65*Math.max(0,z)) : 0;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  addEventListener('resize', placeHint);
+  addEventListener('scroll', placeHint, {passive:true});
+  requestAnimationFrame(placeHint);
+  setTimeout(placeHint, 300);
+})();
+</script>
+</body>
+</html>
