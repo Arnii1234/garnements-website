@@ -84,13 +84,15 @@
 
   /* the Kugel — the switch. One ball, day and night: the steel sphere of
      the real tower, panels and all, with its window band just below the
-     middle. At night the steel dims and the disco happens in the windows. */
+     middle. At night the windows turn to mirror tiles: the disco happens in them. */
   #kugel{ cursor:pointer; outline:none; }
   #kugel:focus-visible .k-base{ stroke:#9fb4c8; stroke-width:.6; }
   #kugel .k-night{ opacity:0; transition:opacity var(--t); }
-  html[data-mode="night"] #kugel .k-night{ opacity:.55; }
-  #kugel .k-tint{ opacity:0; transition:opacity var(--t); }
-  html[data-mode="night"] #kugel .k-tint{ opacity:.07; }
+  html[data-mode="night"] #kugel .k-night{ opacity:.32; }
+  #kugel .k-glints{ opacity:0; transition:opacity var(--t); }
+  html[data-mode="night"] #kugel .k-glints{ opacity:1; }
+  .glint{ animation:glint 1.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+  @keyframes glint{ 0%,100%{ opacity:0; transform:scale(.3) } 50%{ opacity:1; transform:scale(1) } }
   #kugel .k-ring{ fill:none; stroke:#e4e6e9; stroke-width:.32; transition:stroke var(--t); }
   html[data-mode="night"] #kugel .k-ring{ stroke:#6b6e78; }
   #kugel .k-win{ transition:fill .25s; }
@@ -208,10 +210,10 @@
         <circle class="k-base" cx="293.8" cy="87" r="10.9" fill="url(#steel)"/>
         <g id="kFacets"></g>
         <circle class="k-night" cx="293.8" cy="87" r="10.9" fill="#0b0a12"/>
-        <circle class="k-tint" id="kTint" cx="293.8" cy="87" r="10.9" fill="#ff5fc8"/>
         <g id="kRings"></g>
         <g id="kWindows"></g>
       </g>
+      <g class="k-glints" id="kGlints"></g>
     </g>
   </svg>
 
@@ -344,6 +346,19 @@
       }
     });
   }
+  // the old disco ball's twinkling stars, on the steel and on the band
+  {
+    const g = document.getElementById('kGlints');
+    const spots = [[-18,-6],[22,-30],[38,20],[-30,-48],[-14,30],[8,-62]];  // [lat, lon]
+    spots.forEach(([la, lo], i) => {
+      const c = proj(la, lo), s = 1.6;
+      const el = document.createElementNS(NS, 'path');
+      el.setAttribute('d', `M${c.x} ${c.y-s} L${c.x+.3} ${c.y-.3} L${c.x+s} ${c.y} L${c.x+.3} ${c.y+.3} L${c.x} ${c.y+s} L${c.x-.3} ${c.y+.3} L${c.x-s} ${c.y} L${c.x-.3} ${c.y-.3}Z`);
+      el.setAttribute('fill', '#fff'); el.setAttribute('class', 'glint');
+      el.style.animationDelay = (-i * .27) + 's';
+      g.appendChild(el);
+    });
+  }
   function dayWindows(){ windows.forEach(w => w.el.setAttribute('fill', w.row ? 'url(#glass)' : '#2e333a')); }
 
   /* ---------- reflections ---------- */
@@ -431,8 +446,6 @@
   kugel.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); kugel.dispatchEvent(new Event('click')); } });
 
   /* ---------- animation ---------- */
-  const DISCO = ['#ff5fc8', '#4fe3ff', '#b47bff', '#ffd75e', '#ff7a59'];
-  const tint = document.getElementById('kTint');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t0 = performance.now();
   function frame(now){
@@ -440,16 +453,17 @@
     const spin = reduce ? 0 : t * .45;               // ball's rotation, radians
 
     if(html.dataset.mode === 'night'){
-      // the disco, in the windows: colour runs round the band like a light
-      // turning inside the restaurant, each pane flickering on its own beat
-      const COLS = DISCO;
+      // the disco, in the windows: each pane a mirror tile, silver to white,
+      // the pattern sliding round the band as the old disco ball's facets
+      // did — so the Kugel reads as turning
+      const turn = spin / D;                       // degrees turned
       for(const w of windows){
-        const k = (w.lon/360 + spin/(Math.PI*2)*1.5) * COLS.length * 3;
-        const ci = ((Math.floor(k) % COLS.length) + COLS.length) % COLS.length;
-        const flick = !reduce && Math.sin(t*6 + w.seed*20) > .82;
-        w.el.setAttribute('fill', flick ? '#ffffff' : COLS[ci]);
+        const slot = Math.floor((w.lon + turn) / 6) + w.row * 97;
+        const seed = Math.abs(Math.sin(slot * 12.9898) * 43758.5453) % 1;
+        const v = Math.sin(seed*40 + spin*3 + slot) * .5 + .5;
+        const g = Math.round(110 + v*130);
+        w.el.setAttribute('fill', v > .93 ? '#fff6ff' : `rgb(${g},${g},${g+12})`);
       }
-      tint.setAttribute('fill', DISCO[Math.floor(t*1.2) % DISCO.length]);
       // reflections: points on the ball's sphere, thrown onto the "walls"
       const b = ball.getBoundingClientRect();
       const ox = b.left + b.width/2, oy = b.top + b.height/2;
