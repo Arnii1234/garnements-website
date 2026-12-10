@@ -213,6 +213,7 @@
         <g id="kRings"></g>
         <g id="kWindows"></g>
       </g>
+      <path class="near" id="kNeck"/>
       <g class="k-glints" id="kGlints"></g>
     </g>
   </svg>
@@ -277,24 +278,27 @@
   }
 
   /* ---------- the Kugel ----------
-     Drawn as a real sphere seen from a little below (TILT), so the bands
-     curve the way they do in photographs of the tower. Every panel is a
+     Drawn as a real sphere seen from below (TILT), the way everyone sees
+     it from the street: the top of the ball curves away out of sight and
+     the tower rises from behind that curve, the bands arch over the
+     middle, and the underside turns toward you down by the shaft. Every panel is a
      shallow pyramid: four triangles, lit top and left, shaded right and
      bottom — gathered into four paths so it stays light. */
   const NS = 'http://www.w3.org/2000/svg';
-  const CX = 293.8, CY = 87, R = 10.9, TILT = 14 * Math.PI/180, D = Math.PI/180;
+  const CX = 293.8, CY = 87, R = 10.9, TILT = 16 * Math.PI/180, D = Math.PI/180;
   function proj(lat, lon){
     const x = Math.cos(lat*D) * Math.sin(lon*D), y = Math.sin(lat*D), z = Math.cos(lat*D) * Math.cos(lon*D);
-    const y2 = y*Math.cos(TILT) - z*Math.sin(TILT), z2 = z*Math.cos(TILT) + y*Math.sin(TILT);
+    const y2 = y*Math.cos(TILT) + z*Math.sin(TILT), z2 = z*Math.cos(TILT) - y*Math.sin(TILT);
     return {x: CX + R*x, y: CY - R*y2, z: z2};
   }
   const P = p => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
-  const BAND_TOP = -4, BAND_BOT = -23;          // the window band, in degrees of latitude
+  const BAND_TOP = -8, BAND_BOT = -27;          // the window band, in degrees of latitude
   {
     const tri = {top:'', left:'', right:'', bot:''};
     const LAT = 10, LON = 9;
     for(let la = -90; la < 90; la += LAT){
       if(la + LAT > BAND_BOT && la < BAND_TOP) continue;
+      if(la < -80) continue;
       for(let lo = -180; lo < 180; lo += LON){
         const off = ((la/LAT) & 1) ? LON/2 : 0;     // panels stagger row to row
         const a = la, b = la + LAT, l = lo + off, r = lo + off + LON;
@@ -318,12 +322,12 @@
   // rings: the steel lips above and below the band, and one between rows
   {
     const g = document.getElementById('kRings');
-    for(const la of [BAND_TOP, -10.5, BAND_BOT]){
+    for(const la of [BAND_TOP, -14.5, BAND_BOT]){
       let d = '';
       for(let lo = -90; lo <= 90; lo += 3){ const p = proj(la, lo); d += (d ? 'L' : 'M') + P(p); }
       const el = document.createElementNS(NS, 'path');
       el.setAttribute('d', d); el.setAttribute('class', 'k-ring');
-      if(la === -10.5) el.setAttribute('stroke-width', '.2');
+      if(la === -14.5) el.setAttribute('stroke-width', '.2');
       g.appendChild(el);
     }
   }
@@ -331,7 +335,7 @@
   const windows = [];
   {
     const g = document.getElementById('kWindows');
-    const rows = [[BAND_TOP - .9, -9.7], [-11.3, BAND_BOT + .9]];
+    const rows = [[BAND_TOP - .9, -13.7], [-15.3, BAND_BOT + .9]];
     const STEP = 6, GAP = .9;
     rows.forEach(([top, bot], ri) => {
       for(let lo = -180; lo < 180; lo += STEP){
@@ -345,6 +349,16 @@
         windows.push({el, lon:(l+r)/2, row:ri, seed:Math.random()});
       }
     });
+  }
+  // the shaft comes up into the ball's underside, as on the real tower:
+  // drawn in the skyline's own grey, its top edge following the ball's curve
+  {
+    const LA = -68, W = 50, bottom = CY + R + 2;
+    let d = '';
+    for(let lo = -W; lo <= W; lo += 4){ const p = proj(LA, lo); d += (d ? 'L' : 'M') + P(p); }
+    const r = proj(LA, W), l = proj(LA, -W);
+    d += `L${r.x.toFixed(2)} ${bottom}L${l.x.toFixed(2)} ${bottom}Z`;
+    document.getElementById('kNeck').setAttribute('d', d);
   }
   // the old disco ball's twinkling stars, on the steel and on the band
   {
