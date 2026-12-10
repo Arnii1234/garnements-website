@@ -82,16 +82,19 @@
   .city .far { fill:var(--city-far);  transition:fill var(--t); }
   .city .near{ fill:var(--city-near); transition:fill var(--t); }
 
-  /* the Kugel — the switch */
+  /* the Kugel — the switch. One ball, day and night: the steel sphere of
+     the real tower, panels and all, with its window band just below the
+     middle. At night the steel dims and the disco happens in the windows. */
   #kugel{ cursor:pointer; outline:none; }
-  #kugel:focus-visible .day-ball circle.fill{ stroke:#c9a8b5; stroke-width:.8; }
-  #kugel .day-ball{ transition:opacity var(--t); }
-  #kugel .disco   { opacity:0; transition:opacity var(--t); }
-  html[data-mode="night"] #kugel .day-ball{ opacity:0; }
-  html[data-mode="night"] #kugel .disco   { opacity:1; }
-  #kugel:hover .day-ball circle.fill{ fill:#f9d6e0; }
-  .glint{ animation:glint 1.6s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
-  @keyframes glint{ 0%,100%{ opacity:0; transform:scale(.3) } 50%{ opacity:1; transform:scale(1) } }
+  #kugel:focus-visible .k-base{ stroke:#9fb4c8; stroke-width:.6; }
+  #kugel .k-night{ opacity:0; transition:opacity var(--t); }
+  html[data-mode="night"] #kugel .k-night{ opacity:.55; }
+  #kugel .k-tint{ opacity:0; transition:opacity var(--t); }
+  html[data-mode="night"] #kugel .k-tint{ opacity:.07; }
+  #kugel .k-ring{ fill:none; stroke:#e4e6e9; stroke-width:.32; transition:stroke var(--t); }
+  html[data-mode="night"] #kugel .k-ring{ stroke:#6b6e78; }
+  #kugel .k-win{ transition:fill .25s; }
+  html[data-mode="night"] #kugel #kWindows{ filter:url(#winGlow); }
 
   /* the hint under the Kugel */
   .hint{
@@ -101,7 +104,7 @@
   }
   .hint::after{ content:" →"; }
 
-  /* reflections from the disco ball, thrown across the whole page */
+  /* coloured light from the windows, thrown across the whole page */
   .spots{ position:fixed; inset:0; pointer-events:none; z-index:50; opacity:0; transition:opacity var(--t); mix-blend-mode:screen; }
   html[data-mode="night"] .spots{ opacity:1; }
   .spots i{
@@ -156,19 +159,23 @@
   <svg class="city" id="city" viewBox="0 0 401.64 213.72" preserveAspectRatio="xMidYMax meet">
     <defs>
       <clipPath id="ballClip"><circle cx="293.8" cy="87" r="10.9"/></clipPath>
-      <radialGradient id="ballShade" cx="38%" cy="32%" r="75%">
-        <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
-        <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
-        <stop offset="1" stop-color="#000" stop-opacity=".6"/>
+      <!-- polished steel, lit from the upper left like the photos -->
+      <radialGradient id="steel" cx="36%" cy="28%" r="80%">
+        <stop offset="0"   stop-color="#f6f7f9"/>
+        <stop offset=".3"  stop-color="#c9ccd1"/>
+        <stop offset=".68" stop-color="#8f939a"/>
+        <stop offset="1"   stop-color="#55585e"/>
       </radialGradient>
-      <radialGradient id="dayShade" cx="36%" cy="30%" r="80%">
-        <stop offset="0" stop-color="#fff" stop-opacity=".7"/>
-        <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
-        <stop offset="1" stop-color="#b48a9a" stop-opacity=".35"/>
-      </radialGradient>
-      <pattern id="facets" width="8.8" height="8.8" patternUnits="userSpaceOnUse">
-        <rect width="8.8" height="8.8" fill="#9aa0ae"/>
-      </pattern>
+      <!-- the glass of the window band: sky caught at the top, dark below -->
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#7d8792"/>
+        <stop offset=".45" stop-color="#3a414a"/>
+        <stop offset="1" stop-color="#22262c"/>
+      </linearGradient>
+      <filter id="winGlow" x="-20%" y="-60%" width="140%" height="220%">
+        <feGaussianBlur stdDeviation=".55" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
     </defs>
 
     <path class="far" d="M285.18,82.84c.49,1.64.17,2.960.3,4.010l17.93-.15c.32,1.07.26,1.91.48,2.82,1.98-5.2-1.390-8.960-4.090-12.980-2.73-4.07-1.030-10.490-1.630-14.620-1.740-.87-2.910-2.020-2.960-4.170l-.31-13-.91-44.75-.94,29.95c-.1,3.31-.07,6.73-.04,10.18,0,.23,0,.46,0,.69.05,6.38.06,12.82-.84,18.8-.77.56-2.320,1.070-2.760,1.930-.32.63,1.320,1.890,1.120,2.570-.54,1.830.37,4.900-.15,6.410-.69,1.970-.72,4-.98,6.230-2.650,2.400-5.740,5.150-6.250,8.640C283.61,85.14,284.24,84.6,285.18,82.84Z"/>
@@ -194,19 +201,16 @@
     <path class="far" d="M170.28,212.41c.04.52.07.92.07,1.31h11.29c.14-.31.24-.65.28-1.05L170.28,212.41Z"/>
     <path class="near" d="M198.68,206.87c-.4-.36-1.27-.49-2.13-.62-.25-.04-.5-.09-.74-.13-.14-.03-.28-.06-.41-.1-.39-.1-.72-.24-.9-.46-.09-.1-.17-.19-.25-.29-1.3-1.54-2.17-2.8-4.48-2.71q-.27,0-.56.04t-.61.1c-.45.08-1.02.06-1.61.08-.23,0-.46.02-.68.05-.42.05-.82.15-1.17.35-.12.07-.23.15-.33.24-.03.03-.06.08-.09.11-.11.11-.21.22-.29.36,0,.01-.01.03-.02.04-.05.09-.1.2-.14.32-.05.15-.09.32-.13.51-.1.57-.15,1.28-.15,2.02,0,0,0,.01,0,.02,0,.49,0,1,.03,1.49.02.25.03.49.05.71.05.69.13,1.29.19,1.68.04.26.09.42.12.46.66.8,1.88.93,3.25.93.68,0,1.4-.05,2.1-.06,1.4,0,2.74.1,3.6.88.14.13.27.28.38.45.02.02.03.05.05.08.06.1.11.2.17.3h0s5.83,0,5.83,0c.02-.35.04-.7.05-1.05C199.86,210.19,199.51,207.63,198.68,206.87Z"/>
 
-    <!-- the Kugel: day = a plain pastel ball, night = a disco ball -->
+    <!-- the Kugel: steel by day; at night the disco runs in its windows -->
     <g id="kugel" role="button" tabindex="0" aria-label="switch between day and night">
       <circle cx="293.8" cy="87" r="16" fill="transparent"/>
-      <g class="day-ball">
-        <circle class="fill" cx="293.8" cy="87" r="10.9" fill="#f4e1e6" style="transition:fill .3s"/>
-        <circle cx="293.8" cy="87" r="10.9" fill="url(#dayShade)"/>
-        <path d="M283 87 Q293.8 90.5 304.6 87" fill="none" stroke="#c9a8b5" stroke-width=".5" opacity=".7"/>
-      </g>
-      <g class="disco">
-        <g clip-path="url(#ballClip)" id="facetsGroup"></g>
-        <circle cx="293.8" cy="87" r="10.9" fill="url(#ballShade)"/>
-        <circle cx="293.8" cy="87" r="10.9" fill="none" stroke="#d9d4e6" stroke-width=".35"/>
-        <g id="glints"></g>
+      <g clip-path="url(#ballClip)">
+        <circle class="k-base" cx="293.8" cy="87" r="10.9" fill="url(#steel)"/>
+        <g id="kFacets"></g>
+        <circle class="k-night" cx="293.8" cy="87" r="10.9" fill="#0b0a12"/>
+        <circle class="k-tint" id="kTint" cx="293.8" cy="87" r="10.9" fill="#ff5fc8"/>
+        <g id="kRings"></g>
+        <g id="kWindows"></g>
       </g>
     </g>
   </svg>
@@ -270,31 +274,77 @@
     starsEl.appendChild(s);
   }
 
-  /* ---------- disco facets ---------- */
+  /* ---------- the Kugel ----------
+     Drawn as a real sphere seen from a little below (TILT), so the bands
+     curve the way they do in photographs of the tower. Every panel is a
+     shallow pyramid: four triangles, lit top and left, shaded right and
+     bottom — gathered into four paths so it stays light. */
   const NS = 'http://www.w3.org/2000/svg';
-  const facetsG = document.getElementById('facetsGroup');
-  const CX = 293.8, CY = 87, R = 10.9, TILE = 1.55;
-  const cols = Math.ceil((2*R)/TILE) + 8, rows = Math.ceil((2*R)/TILE) + 1;
-  const tiles = [];
-  for(let r=0;r<rows;r++){
-    for(let c=0;c<cols;c++){
-      const t = document.createElementNS(NS,'rect');
-      t.setAttribute('width', TILE-.22); t.setAttribute('height', TILE-.22);
-      t.setAttribute('y', CY - R + r*TILE);
-      facetsG.appendChild(t);
-      tiles.push({el:t, c, r, seed:Math.random()});
+  const CX = 293.8, CY = 87, R = 10.9, TILT = 14 * Math.PI/180, D = Math.PI/180;
+  function proj(lat, lon){
+    const x = Math.cos(lat*D) * Math.sin(lon*D), y = Math.sin(lat*D), z = Math.cos(lat*D) * Math.cos(lon*D);
+    const y2 = y*Math.cos(TILT) - z*Math.sin(TILT), z2 = z*Math.cos(TILT) + y*Math.sin(TILT);
+    return {x: CX + R*x, y: CY - R*y2, z: z2};
+  }
+  const P = p => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
+  const BAND_TOP = -4, BAND_BOT = -23;          // the window band, in degrees of latitude
+  {
+    const tri = {top:'', left:'', right:'', bot:''};
+    const LAT = 10, LON = 9;
+    for(let la = -90; la < 90; la += LAT){
+      if(la + LAT > BAND_BOT && la < BAND_TOP) continue;
+      for(let lo = -180; lo < 180; lo += LON){
+        const off = ((la/LAT) & 1) ? LON/2 : 0;     // panels stagger row to row
+        const a = la, b = la + LAT, l = lo + off, r = lo + off + LON;
+        const c = proj(a + LAT/2, l + LON/2);
+        if(c.z < .04) continue;
+        const TL = proj(b, l), TR = proj(b, r), BR = proj(a, r), BL = proj(a, l), C = P(c);
+        tri.top   += `M${C}L${P(TL)}L${P(TR)}Z`;
+        tri.right += `M${C}L${P(TR)}L${P(BR)}Z`;
+        tri.bot   += `M${C}L${P(BR)}L${P(BL)}Z`;
+        tri.left  += `M${C}L${P(BL)}L${P(TL)}Z`;
+      }
+    }
+    const shade = {top:['#fff',.24], left:['#fff',.1], right:['#000',.13], bot:['#000',.24]};
+    const g = document.getElementById('kFacets');
+    for(const k in tri){
+      const el = document.createElementNS(NS, 'path');
+      el.setAttribute('d', tri[k]); el.setAttribute('fill', shade[k][0]); el.setAttribute('fill-opacity', shade[k][1]);
+      g.appendChild(el);
     }
   }
-  const glintsG = document.getElementById('glints');
-  for(let i=0;i<5;i++){
-    const g = document.createElementNS(NS,'path');
-    const a = Math.random()*Math.PI*2, d = Math.random()*R*.8;
-    const x = CX + Math.cos(a)*d, y = CY + Math.sin(a)*d, s = 1.6;
-    g.setAttribute('d', `M${x} ${y-s} L${x+.3} ${y-.3} L${x+s} ${y} L${x+.3} ${y+.3} L${x} ${y+s} L${x-.3} ${y+.3} L${x-s} ${y} L${x-.3} ${y-.3}Z`);
-    g.setAttribute('fill', '#fff'); g.setAttribute('class','glint');
-    g.style.animationDelay = (-Math.random()*1.6) + 's';
-    glintsG.appendChild(g);
+  // rings: the steel lips above and below the band, and one between rows
+  {
+    const g = document.getElementById('kRings');
+    for(const la of [BAND_TOP, -10.5, BAND_BOT]){
+      let d = '';
+      for(let lo = -90; lo <= 90; lo += 3){ const p = proj(la, lo); d += (d ? 'L' : 'M') + P(p); }
+      const el = document.createElementNS(NS, 'path');
+      el.setAttribute('d', d); el.setAttribute('class', 'k-ring');
+      if(la === -10.5) el.setAttribute('stroke-width', '.2');
+      g.appendChild(el);
+    }
   }
+  // windows: a thin upper row and the tall main row, mullion by mullion
+  const windows = [];
+  {
+    const g = document.getElementById('kWindows');
+    const rows = [[BAND_TOP - .9, -9.7], [-11.3, BAND_BOT + .9]];
+    const STEP = 6, GAP = .9;
+    rows.forEach(([top, bot], ri) => {
+      for(let lo = -180; lo < 180; lo += STEP){
+        const l = lo + GAP/2, r = lo + STEP - GAP/2;
+        if(proj((top+bot)/2, (l+r)/2).z < .06) continue;
+        const el = document.createElementNS(NS, 'path');
+        el.setAttribute('d', `M${P(proj(top,l))}L${P(proj(top,r))}L${P(proj(bot,r))}L${P(proj(bot,l))}Z`);
+        el.setAttribute('class', 'k-win');
+        el.setAttribute('fill', ri ? 'url(#glass)' : '#2e333a');
+        g.appendChild(el);
+        windows.push({el, lon:(l+r)/2, row:ri, seed:Math.random()});
+      }
+    });
+  }
+  function dayWindows(){ windows.forEach(w => w.el.setAttribute('fill', w.row ? 'url(#glass)' : '#2e333a')); }
 
   /* ---------- reflections ---------- */
   const spotsEl = document.getElementById('spots');
@@ -314,7 +364,7 @@
   /* ---------- the hint sits under the Kugel ---------- */
   const kugel = document.getElementById('kugel');
   const hint  = document.getElementById('hint');
-  const ball  = kugel.querySelector('.day-ball circle');
+  const ball  = kugel.querySelector('.k-base');
   function placeHint(){
     const b = ball.getBoundingClientRect(), h = document.getElementById('hero').getBoundingClientRect();
     // to the left of the ball, clear of the tower's shaft
@@ -328,7 +378,7 @@
     document.getElementById('shelfTitle').textContent = m;
     document.getElementById('shelfLede').textContent = ledes[m];
     document.querySelectorAll('.card').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
-    hint.textContent = m === 'day' ? 'tap the kugel' : 'tap the ball';
+    if(m === 'day') dayWindows();
   }
   /* ---------- day or night: by the sun ----------
      Day runs from sunrise to sunset where the viewer is, night from sunset
@@ -381,6 +431,8 @@
   kugel.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); kugel.dispatchEvent(new Event('click')); } });
 
   /* ---------- animation ---------- */
+  const DISCO = ['#ff5fc8', '#4fe3ff', '#b47bff', '#ffd75e', '#ff7a59'];
+  const tint = document.getElementById('kTint');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t0 = performance.now();
   function frame(now){
@@ -388,16 +440,16 @@
     const spin = reduce ? 0 : t * .45;               // ball's rotation, radians
 
     if(html.dataset.mode === 'night'){
-      // facets: columns slide sideways and wrap — reads as a turning ball
-      const shift = (spin / (Math.PI*2)) * (cols*TILE);
-      for(const f of tiles){
-        let x = (f.c*TILE - shift) % (cols*TILE); if(x < 0) x += cols*TILE;
-        x += CX - R - 4*TILE;
-        f.el.setAttribute('x', x);
-        const v = Math.sin(f.seed*40 + spin*3 + f.c) * .5 + .5;
-        const g = Math.round(110 + v*130);
-        f.el.setAttribute('fill', v > .93 ? '#fff6ff' : `rgb(${g},${g},${g+12})`);
+      // the disco, in the windows: colour runs round the band like a light
+      // turning inside the restaurant, each pane flickering on its own beat
+      const COLS = DISCO;
+      for(const w of windows){
+        const k = (w.lon/360 + spin/(Math.PI*2)*1.5) * COLS.length * 3;
+        const ci = ((Math.floor(k) % COLS.length) + COLS.length) % COLS.length;
+        const flick = !reduce && Math.sin(t*6 + w.seed*20) > .82;
+        w.el.setAttribute('fill', flick ? '#ffffff' : COLS[ci]);
       }
+      tint.setAttribute('fill', DISCO[Math.floor(t*1.2) % DISCO.length]);
       // reflections: points on the ball's sphere, thrown onto the "walls"
       const b = ball.getBoundingClientRect();
       const ox = b.left + b.width/2, oy = b.top + b.height/2;
