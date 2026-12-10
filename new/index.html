@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>garnements — day / night (prototype)</title>
+<title>garnements — day / night</title>
+<meta name="robots" content="noindex, nofollow">
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&display=swap" rel="stylesheet">
 <style>
   /* PROTOTYPE — not the live site. Two moods, one switch: the Kugel. */
@@ -13,14 +14,12 @@
   }
   html[data-mode="day"]{
     --sky-top:#dcecf8; --sky-bottom:#f3f9fd;
-    --cloud:#ffffff; --cloud-op:.95;
     --city-far:#c9bfd2; --city-near:#b3a7bf;       /* pastel lavender-grey */
     --ground:#f7f3ef; --text:#4a423d; --muted:#9a8f88;
     --card:#ffffff; --card-line:#ece4de;
   }
   html[data-mode="night"]{
     --sky-top:#05040a; --sky-bottom:#17122a;
-    --cloud:#2b2540; --cloud-op:.55;
     --city-far:#1d1a2a; --city-near:#0d0b14;
     --ground:#0b0a10; --text:#f1ecf6; --muted:#8d84a0;
     --card:#141220; --card-line:#262238;
@@ -33,7 +32,7 @@
     overflow-x:hidden;
   }
 
-  /* ---------- the hero: sky, clouds, city ---------- */
+  /* ---------- the hero: sky and city ---------- */
   .hero{
     position:relative; height:100svh; min-height:520px; overflow:hidden;
     background:linear-gradient(var(--sky-top), var(--sky-bottom));
@@ -54,19 +53,6 @@
     animation:twinkle 3s ease-in-out infinite;
   }
   @keyframes twinkle{ 50%{ opacity:.2 } }
-
-  .clouds{ position:absolute; inset:0; pointer-events:none; }
-  .cloud{
-    position:absolute; left:0; fill:var(--cloud); opacity:var(--cloud-op);
-    transition:fill var(--t), opacity var(--t);
-    animation:drift linear infinite;
-    filter:drop-shadow(0 6px 10px rgba(120,150,180,.12));
-  }
-  html[data-mode="night"] .cloud{ filter:none; }
-  @keyframes drift{
-    from{ transform:translateX(-30vw) }
-    to  { transform:translateX(110vw) }
-  }
 
   .mark{
     position:absolute; left:50%; top:13%; transform:translateX(-50%);
@@ -142,7 +128,7 @@
   }
 
   @media (prefers-reduced-motion: reduce){
-    .cloud, .glint, .stars i{ animation:none; }
+    .glint, .stars i{ animation:none; }
   }
 </style>
 </head>
@@ -151,9 +137,7 @@
 <section class="hero" id="hero">
   <div class="stars" id="stars"></div>
 
-  <div class="clouds" id="clouds"></div>
-
-  <img class="mark" src="../../assets/garnements%20title%20page.svg" alt="garnements">
+  <img class="mark" src="../assets/garnements%20title%20page.svg" alt="garnements">
 
   <!-- Arne's skyline (cls-1 empty paths dropped). The Kugel is drawn over
        the tower's own sphere in a group of its own: #kugel. -->
@@ -226,12 +210,11 @@
   <div class="grid" id="grid"></div>
 </section>
 
-<div class="note">prototype · day/night · <span id="modeNote"></span></div>
 
 <script>
 (() => {
   const html = document.documentElement;
-  const A = n => '../../assets/' + encodeURIComponent(n);
+  const A = n => '../assets/' + encodeURIComponent(n);
 
   /* ---------- pieces ---------- */
   const pieces = [
@@ -259,39 +242,6 @@
     day:   'the calm side. soft colours, quiet lines — for the park, for coffee, for days you don’t want to be loud.',
     night: 'the loud side. the drawings hit hard — for going out, for dancing, for the light at 3am.',
   };
-
-  /* ---------- clouds ---------- */
-  const cloudsEl = document.getElementById('clouds');
-  function cloudSVG(w){
-    // a fluffy cloud: a soft rounded base, a row of puffs along it, and a
-    // couple of big puffs on top — all kept inside the box so none is cut
-    const parts = [`<ellipse cx="60" cy="50" rx="50" ry="11"/>`];
-    const n = 6 + Math.floor(Math.random()*3);
-    for(let i=0;i<n;i++){
-      const f = i/(n-1);
-      const x = 16 + f*88 + (Math.random()*6-3);
-      const r = 9 + Math.sin(f*Math.PI)*9 + Math.random()*4;
-      parts.push(`<circle cx="${x.toFixed(1)}" cy="${(50 - r*.55).toFixed(1)}" r="${r.toFixed(1)}"/>`);
-    }
-    const bx = 44 + Math.random()*12;
-    parts.push(`<circle cx="${bx}" cy="27" r="${17 + Math.random()*3}"/>`);
-    parts.push(`<circle cx="${bx + 20 + Math.random()*6}" cy="31" r="${13 + Math.random()*3}"/>`);
-    return `<svg class="cloud" viewBox="0 0 120 64" width="${w}">${parts.join('')}</svg>`;
-  }
-  const clouds = [
-    {w:220, top:6,  dur:150, delay:-20},
-    {w:150, top:20, dur:190, delay:-120},
-    {w:300, top:32, dur:230, delay:-60},
-    {w:120, top:14, dur:170, delay:-150},
-    {w:190, top:40, dur:210, delay:-180},
-  ];
-  clouds.forEach(c => {
-    cloudsEl.insertAdjacentHTML('beforeend', cloudSVG(c.w));
-    const el = cloudsEl.lastElementChild;
-    el.style.top = c.top + '%';
-    el.style.animationDuration = c.dur + 's';
-    el.style.animationDelay = c.delay + 's';
-  });
 
   /* ---------- stars ---------- */
   const starsEl = document.getElementById('stars');
@@ -363,8 +313,6 @@
     document.getElementById('shelfTitle').textContent = m;
     document.getElementById('shelfLede').textContent = ledes[m];
     document.querySelectorAll('.card').forEach(c => c.classList.toggle('out', c.dataset.mode !== m));
-    document.getElementById('modeNote').textContent =
-      (user ? 'switched by you' : 'picked by your clock') + ' — ' + m;
     hint.textContent = m === 'day' ? 'tap the kugel' : 'tap the ball';
   }
   const hr = new Date().getHours();
